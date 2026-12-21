@@ -1,0 +1,11 @@
+[build]
+target = "thumbv8m.main-none-eabi"
+
+[env]
+DEFMT_LOG = "trace"
+
+[unstable]
+rust-analyzer.cargo.features = [ "embassy/nrf5340-net" ]
+rust-analyzer.cargo.target = "thumbv8m.main-none-eabi"
+
+

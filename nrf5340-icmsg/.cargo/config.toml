@@ -1,0 +1,2 @@
+[unstable]
+rust-analyzer.cargo.features = [ "nrf5340-icmsg/defmt", "nrf5340-icmsg/app-s"]

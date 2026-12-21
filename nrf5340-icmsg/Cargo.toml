@@ -1,0 +1,31 @@
+[package]
+name = "nrf5340-icmsg"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+wrapping-buffer   = { path = "../helpers/wrap-buffer" }
+
+embassy-nrf       = { package = "embassy-nrf",      version = "0.11.0", features = ["defmt", "time-driver-rtc1", "gpiote", "unstable-pac"] }
+embassy-futures   = { package = "embassy-futures",  version = "0.1.2",  features = ["defmt"] }
+embassy-executor  = { package = "embassy-executor", version = "0.10.0", features = ["platform-cortex-m", "executor-thread", "defmt"] }
+embassy-time      = { package = "embassy-time",     version = "0.5.1",  features = ["defmt", "defmt-timestamp-uptime"] }
+
+defmt = "1.1.1"
+defmt-rtt = "1.0.0"
+
+cortex-m = { version = "0.7.7", features = ["inline-asm", "critical-section-single-core"] }
+cortex-m-rt = "0.7.0"
+
+nb = "1.0.0"
+
+
+[features]
+default = []
+
+defmt  = []
+log    = []
+
+app-ns = [ "embassy-nrf/nrf5340-app-ns" ]
+app-s  = [ "embassy-nrf/nrf5340-app-s" ]
+net    = [ "embassy-nrf/nrf5340-net" ]

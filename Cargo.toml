@@ -1,0 +1,4 @@
+[workspace]
+members = [ "nrf5340-icmsg" , "helpers/*"]
+exclude = [ "nrf5340-ipc-radio", "examples/"]
+resolver = "3"
