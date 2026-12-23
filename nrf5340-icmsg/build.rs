@@ -8,7 +8,7 @@
 //! updating `memory.x` ensures a rebuild of the application with the
 //! new memory settings.
 
-// use std::env;
+use std::env;
 // use std::fs::File;
 // use std::io::Write;
 // use std::path::PathBuf;
@@ -25,6 +25,10 @@ fn assert_features() {
 
 fn main() {
     assert_features();
+
+    let usize_width = env::var("CARGO_CFG_TARGET_POINTER_WIDTH")
+        .expect("Unable to determine pointer size on target");
+    assert_eq!("32", usize_width);
 
     // Put `memory.x` in our output directory and ensure it's
     // on the linker search path.

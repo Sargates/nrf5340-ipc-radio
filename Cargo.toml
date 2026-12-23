@@ -1,4 +1,4 @@
 [workspace]
-members = [ "nrf5340-icmsg" , "helpers/*"]
+members = ["logging/proc_macros", "logging/fmt", "nrf5340-icmsg" ]
 exclude = [ "nrf5340-ipc-radio", "examples/"]
 resolver = "3"

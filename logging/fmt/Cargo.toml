@@ -1,0 +1,13 @@
+[package]
+name = "fmt"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+logging-proc-macros = { path = "../proc_macros" }
+defmt = { version = "1.2.0", optional = true }
+
+[features]
+app = []
+net = []
+

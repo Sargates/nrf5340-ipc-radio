@@ -5,10 +5,6 @@
 #[allow(unused)]
 #[allow(dead_code)]
 
-// This mod MUST go first, so that the others see its macros.
-// src: nrf-sdc/lib.rs
-pub(crate) mod fmt;
-
 use embassy_nrf::{*};
 // use defmt::{error, panic};
 
@@ -45,7 +41,6 @@ impl<'a> ICMsg<'a> {
         // configure SPU first on app core
         #[cfg(any(feature = "app-ns", feature = "app-s"))]
         unsafe { nrf5340_app_init::grant_spu(true) }
-
 
         // configure Embassy interrupts, proven by existance of `ipc::Event` handles and required restriction on `Irqs`
 
