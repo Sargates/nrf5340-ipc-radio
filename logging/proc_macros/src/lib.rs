@@ -4,9 +4,9 @@ use syn::{parse_macro_input, LitStr, parse::Parser, Error, Expr, ExprLit, Lit, T
 
 
 #[cfg(feature = "app")]
-const CORE_NAME: &'static str = "[app]  ";
+const CORE_NAME: &'static str = "app";
 #[cfg(feature = "net")]
-const CORE_NAME: &'static str = "[net]  ";
+const CORE_NAME: &'static str = "net";
 
 #[cfg(not(any(feature = "app", feature = "net")))]
 const CORE_NAME: &'static str = "";

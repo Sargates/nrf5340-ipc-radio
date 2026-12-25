@@ -8,6 +8,6 @@ logging-proc-macros = { path = "../proc_macros" }
 defmt = { version = "1.2.0", optional = true }
 
 [features]
-app = []
-net = []
+app = [ "logging-proc-macros/app" ]
+net = [ "logging-proc-macros/net" ]
 

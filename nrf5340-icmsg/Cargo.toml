@@ -5,7 +5,6 @@ edition = "2024"
 
 [dependencies]
 fmt = { path = "../logging/fmt" }
-scb = { git = "https://github.com/Sargates/serial-circular-buffer" }
 
 embassy-nrf       = { package = "embassy-nrf",      version = "0.11.0", features = ["time-driver-rtc1", "gpiote", "unstable-pac"] }
 embassy-futures   = { package = "embassy-futures",  version = "0.1.2",  features = [] }
@@ -19,6 +18,7 @@ cortex-m = { version = "0.7.7", features = ["inline-asm", "critical-section-sing
 cortex-m-rt = "0.7.0"
 
 nb = "1.0.0"
+scb = "0.2.0"
 
 
 [features]
@@ -29,7 +29,12 @@ default = []
 defmt  = [ "dep:defmt", "dep:defmt-rtt", "embassy-nrf/defmt", "embassy-futures/defmt", "embassy-executor/defmt", "embassy-time/defmt" ]
 # The `log` feature does nothing for now until I look into what crate it's supposed to depend on
 log    = []
+unsafe = []
 
-app-ns = [ "embassy-nrf/nrf5340-app-ns", "fmt/app" ]
-app-s  = [ "embassy-nrf/nrf5340-app-s",  "fmt/app" ]
+# There's a chance that this crate might not even work with `app-ns` due to the
+# reliance on the init function from `icmsg-rs`
+app-ns = [ "embassy-nrf/nrf5340-app-ns", "_app" ]
+app-s  = [ "embassy-nrf/nrf5340-app-s",  "_app" ]
 net    = [ "embassy-nrf/nrf5340-net",    "fmt/net" ]
+
+_app = [ "fmt/app" ]

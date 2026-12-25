@@ -1,4 +1,4 @@
-#![cfg(any(feature = "app-ns", feature = "app-s"))]
+#![cfg(feature = "_app")]
 
 
 //* SPU and App core configuration ripped from https://github.com/0e4ef622/icmsg-rs/blob/master/examples/trouble-sdc-nrf5340/app-core/src/init.rs
@@ -7,6 +7,8 @@ use embassy_nrf::{
     config::{Config, HfclkSource, LfclkSource, LfxoCapacitance},
     pac,
 };
+
+use fmt::*;
 
 // TODO: figure out why this is the way it is
 /// src: https://github.com/0e4ef622/icmsg-rs/blob/05ace2732af1993c00f1e3e5fd9765979b7823eb/examples/trouble-sdc-nrf5340/app-core/src/init.rs
@@ -40,6 +42,10 @@ pub fn init() -> (cortex_m::Peripherals, Peripherals) {
 
     config.dcdc.regh = true;
     // Erratum 160 workaround is not implemented
+    #[cfg(feature = "app-s")]
+    {
+        config.dcdc.regh_voltage = None;
+    }
     config.dcdc.regmain = false;
     config.dcdc.regradio = false;
     config.hfclk_source = HfclkSource::ExternalXtal; // HFXO is required for radio
@@ -83,7 +89,6 @@ pub unsafe fn grant_spu(nonsecure_extdomain: bool) {
         static __ipc_net_write_start: u8;
         static __ipc_net_write_end:   u8;
     }
-
 
     const RAM_BASE: u32 = 0x2000_0000;
     const REGION_SIZE: u32 = 8 * 1024; // 8 KiB per SPU RAM region (nRF53)
