@@ -1,0 +1,39 @@
+[package]
+authors = ["Nick Glenn <nicholas.g.glenn@gmail.com>"]
+edition = "2024"
+name = "nrf53-net"
+version = "0.1.0"
+resolver = "3"
+
+[dependencies]
+nrf5340-icmsg = { path = "../../../nrf5340-icmsg", features = ["net", "unsafe"] }
+fmt = { path = "../../../logging/fmt", version = "0.1.0", features = [] }
+# scb = "0.2.0"
+
+# if `nrf-pac` is used, this version is needed because `embassy-nrf` is locked to this version
+# nrf-pac = { git = "https://github.com/embassy-rs/nrf-pac", rev = "4499375510e2fdb3a5426911beb846d8d2dbbb80", features = ["defmt", "nrf5340-net"] }
+
+nrf5340-net-pac = "0.12.2"
+
+embassy-nrf       = { package = "embassy-nrf",      version = "0.11.0", features = ["nrf5340-net", "time-driver-rtc1", "gpiote"] }
+
+embassy-futures   = { package = "embassy-futures",  version = "0.1.2",  features = [] }
+embassy-executor  = { package = "embassy-executor", version = "0.10.0", features = ["platform-cortex-m", "executor-thread"] }
+embassy-time      = { package = "embassy-time",     version = "0.5.1",  features = [] }
+
+defmt = "1.1.1"
+defmt-rtt = "1.0.0"
+
+cortex-m = { version = "0.7.7", features = ["inline-asm", "critical-section-single-core"] }
+cortex-m-rt = "0.7.0"
+# embedded-hal = "0.2.6"
+panic-probe = { version = "1.0.0", features = [] }
+
+# heapless = { version = "0.9", default-features = false }
+# nb = "1.0.0"
+# critical-section = "1.1"
+# static_cell = "2.1.1"
+
+[features]
+default = ["defmt"]
+defmt = ["dep:defmt", "nrf5340-icmsg/defmt", "fmt/defmt", "embassy-nrf/defmt", "embassy-futures/defmt", "embassy-executor/defmt", "embassy-time/defmt", "embassy-time/defmt-timestamp-uptime", "panic-probe/print-defmt"]

@@ -7,9 +7,6 @@ Below is an example of the ICMsg bonding process suceeding on the nRF5340 Audio
 DK, which is the only board I have to test. The logging is a little messy
 because I was debugging a pointer alignment panic.
 
-## Application Core
-<img src="images/app-core.png" width="600px"/>
-
-## Network Core
-<img src="images/net-core.png" width="600px"/>
-
+## Log Output
+> App core on left, net core on right
+<img src="images/app-net-logs.png" width="1200px"/>

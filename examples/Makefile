@@ -14,6 +14,7 @@ NET_ARTIFACT_DIR := target/$(NET_ARCH)/debug
 #* coming back to this, it probably would have been simpler to just make a
 #* dedicated `build` directory next to the Makefile.
 #* Whatever, I wrote this two months ago
+#** coming back to this again, I did exactly that
 APP_ARTIFACT_DIR_FULL := app/$(APP_ARTIFACT_DIR)
 NET_ARTIFACT_DIR_FULL := net/$(NET_ARTIFACT_DIR)
 APP_TARGET := nrf53-app
@@ -21,6 +22,9 @@ NET_TARGET := nrf53-net
 
 APP_INTERMEDIATE := app.hex
 NET_INTERMEDIATE := net.hex
+
+ROOT_LOG_DIR := logs
+TIMESTAMP := $(shell date +"%Y-%m-%dT%H:%M:%S")
 
 # Include a `.env` file next to the `app/` and `net/` directories and the
 # `Makefile` symlink that contains this definition.
@@ -41,6 +45,11 @@ endif
 JTAG_PROBE ?= YOUR JTAG PROBE
 
 all: build copy-merge recover flash
+
+debug:
+	@echo "TIMESTAMP = $(TIMESTAMP)"
+
+build-all: build copy-merge
 
 recover: build
 	@printf "$(CFOREYLW) ******************* Wiping MCU ******************* $(CRESET)\n"
@@ -64,39 +73,57 @@ build:
 	cd app && cargo build -p nrf53-app --target $(APP_ARCH)
 	@printf ">>> "
 	cd net && cargo build -p nrf53-net --target $(NET_ARCH)
+	@printf ">>> "
+	mkdir -p build
+	@printf ">>> "
+	cp app/$(APP_ARTIFACT_DIR)/$(APP_TARGET) build
+	@printf ">>> "
+	cp net/$(NET_ARTIFACT_DIR)/$(NET_TARGET) build
 
-copy-merge:
+copy-merge: build
 	@printf "$(CFOREYLW) ******************* Converting \`elf\` to \`hex\` ******************* $(CRESET)\n"
 	@# objcopy both ELF files
 	@printf ">>> "
-	cd app && cargo objcopy -p $(APP_TARGET) --target $(APP_ARCH) -- -O ihex $(APP_ARTIFACT_DIR)/$(APP_INTERMEDIATE)
+	cd app && cargo objcopy -p $(APP_TARGET) --target $(APP_ARCH) -- -O ihex ../build/$(APP_INTERMEDIATE)
 	@printf ">>> "
-	cd net && cargo objcopy -p $(NET_TARGET) --target $(NET_ARCH) -- -O ihex $(NET_ARTIFACT_DIR)/$(NET_INTERMEDIATE)
+	cd net && cargo objcopy -p $(NET_TARGET) --target $(NET_ARCH) -- -O ihex ../build/$(NET_INTERMEDIATE)
 
 	@# call nordic's `mergehex` to merge the two hex files and enable flashing both
 	@# core's programs concurrently
 	@printf ">>> "
-	mergehex -m $(APP_ARTIFACT_DIR_FULL)/$(APP_INTERMEDIATE) $(NET_ARTIFACT_DIR_FULL)/$(NET_INTERMEDIATE) -o $(APP_ARTIFACT_DIR_FULL)/merged.hex
+	mergehex -m build/$(APP_INTERMEDIATE) build/$(NET_INTERMEDIATE) -o build/merged.hex
 
 flash:
 	@printf "$(CFOREYLW) ******************* Flashing MCU ******************* $(CRESET)\n"
 	@# flash the microcontroller
 	@printf ">>> "
-	nrfjprog --program $(APP_ARTIFACT_DIR_FULL)/merged.hex --recover --verify --reset
+	nrfjprog --halt
+	@printf ">>> "
+	nrfjprog --program build/merged.hex --recover --verify --reset
 	@printf "$(CFOREGRN) ******************* Successfully flashed nRF5340 ******************* $(CRESET)\n"
 
 clean:
 	@printf "$(CFOREYLW) ******************* Cleaning cargo project ******************* $(CRESET)\n"
 	@printf ">>> "
 	cd app && cargo clean
+	@printf ">>> "
 	cd net && cargo clean
+	@printf ">>> "
+	rm -rf build
 
 attach-app:
 	@printf "$(CFOREYLW) ******************* Attaching Application Core ******************* $(CRESET)\n"
+	@mkdir -p $(ROOT_LOG_DIR)
 	@printf ">>> "
-	cd app && probe-rs attach --chip nRF5340_xxAA --probe $(JTAG_PROBE) ./target/$(APP_ARCH)/debug/nrf53-app
+	probe-rs attach --chip nRF5340_xxAA --probe $(JTAG_PROBE) build/nrf53-app --target-output-file=logs/$(TIMESTAMP)-app.log
 
 attach-net:
 	@printf "$(CFOREYLW) ******************* Attaching Network Core ******************* $(CRESET)\n"
+	@mkdir -p $(ROOT_LOG_DIR)
 	@printf ">>> "
-	cd net && probe-rs attach --chip nRF5340_xxAA --probe $(JTAG_PROBE) ./target/$(NET_ARCH)/debug/nrf53-net
+	probe-rs attach --chip nRF5340_xxAA --probe $(JTAG_PROBE) build/nrf53-net --target-output-file=logs/$(TIMESTAMP)-net.log
+
+# ********************** LOGGING **********************
+view-last-log:
+	@# big-ass one-liner to show both log files side-by-side. hit any key twice to exit fully
+	tmux new-session -d -s files "cat '$(shell ls -Q1At logs/*app* | head -n 1)'; /bin/bash -c 'read -N 1'" \; split-window -h "cat '$(shell ls -Q1At logs/*net* | head -n 1)'; /bin/bash -c 'read -N 1'" \; attach

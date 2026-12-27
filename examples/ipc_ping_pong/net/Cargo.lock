@@ -513,6 +513,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "fmt"
+version = "0.1.0"
+dependencies = [
+ "defmt",
+ "logging-proc-macros",
+]
+
+[[package]]
 name = "fnv"
 version = "1.0.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -605,6 +613,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
+name = "logging-proc-macros"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
 name = "loom"
 version = "0.7.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -658,31 +675,21 @@ dependencies = [
 ]
 
 [[package]]
-name = "nrf53-app"
+name = "nrf53-net"
 version = "0.1.0"
 dependencies = [
  "cortex-m",
  "cortex-m-rt",
- "critical-section",
  "defmt",
  "defmt-rtt",
  "embassy-executor",
  "embassy-futures",
  "embassy-nrf",
  "embassy-time",
- "nrf5340-app-pac",
+ "fmt",
  "nrf5340-icmsg",
+ "nrf5340-net-pac",
  "panic-probe",
-]
-
-[[package]]
-name = "nrf5340-app-pac"
-version = "0.12.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7c88824573cd150fe9f27c1a48cea31a8cb24d3322df488875775143618c087a"
-dependencies = [
- "cortex-m",
- "vcell",
 ]
 
 [[package]]
@@ -697,8 +704,19 @@ dependencies = [
  "embassy-futures",
  "embassy-nrf",
  "embassy-time",
+ "fmt",
  "nb 1.0.0",
- "wrapping-buffer",
+ "scb",
+]
+
+[[package]]
+name = "nrf5340-net-pac"
+version = "0.12.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e5c03e44df22fe5888109fe42e523162c7059adf4d30860f4f73ecc8b1fc16fe"
+dependencies = [
+ "cortex-m",
+ "vcell",
 ]
 
 [[package]]
@@ -814,6 +832,14 @@ name = "rustversion"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
+
+[[package]]
+name = "scb"
+version = "0.2.0"
+source = "git+https://github.com/Sargates/serial-circular-buffer#567f24ba4cf9796ad61d7210572cf23830af87f2"
+dependencies = [
+ "defmt",
+]
 
 [[package]]
 name = "scoped-tls"
@@ -1093,10 +1119,6 @@ checksum = "ae137229bcbd6cdf0f7b80a31df61766145077ddf49416a728b02cb3921ff3fc"
 dependencies = [
  "windows-link 0.2.1",
 ]
-
-[[package]]
-name = "wrapping-buffer"
-version = "0.1.0"
 
 [[package]]
 name = "zerocopy"
