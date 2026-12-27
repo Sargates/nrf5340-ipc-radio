@@ -12,17 +12,16 @@ pub mod nrf5340_app_init {
     pub use crate::init_helpers::*;
 }
 
-mod icmsg_buffer;
-pub use icmsg_buffer::*;
+mod transport;
+pub use transport::*;
 
 mod return_codes;
 pub mod codes {
     pub use crate::return_codes::*;
 }
 
-mod transport;
-pub use transport::*;
-
 #[cfg(feature = "unsafe")]
 pub mod r#unsafe;
+#[cfg(not(feature = "unsafe"))]
+mod r#unsafe;
 

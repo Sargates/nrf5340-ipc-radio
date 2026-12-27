@@ -1,3 +1,7 @@
 target/
+build/
+
 notes.md
 .env
+
+logs/

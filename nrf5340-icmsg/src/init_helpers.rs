@@ -10,7 +10,6 @@ use embassy_nrf::{
 
 use fmt::*;
 
-// TODO: figure out why this is the way it is
 /// src: https://github.com/0e4ef622/icmsg-rs/blob/05ace2732af1993c00f1e3e5fd9765979b7823eb/examples/trouble-sdc-nrf5340/app-core/src/init.rs
 fn start_network_core(delay: &mut cortex_m::delay::Delay) {
     use embassy_nrf::pac::{self, reset::vals::Forceoff};
@@ -37,6 +36,8 @@ fn start_network_core(delay: &mut cortex_m::delay::Delay) {
     }
 }
 
+// TODO: look into all of these settings thoroughly
+/// src: https://github.com/0e4ef622/icmsg-rs/blob/05ace2732af1993c00f1e3e5fd9765979b7823eb/examples/trouble-sdc-nrf5340/app-core/src/init.rs
 pub fn init() -> (cortex_m::Peripherals, Peripherals) {
     let mut config = Config::default();
 

@@ -7,10 +7,11 @@ use core::mem::MaybeUninit;
 use core::slice;
 use core::sync::atomic::{self, AtomicU32};
 
-use fmt::*;
+use fmt::{unreachable, todo, panic, trace, info, debug, warn, error};
 use crate::codes::*;
 
-use scb::{CircularBuffer, CircularBufferMode, ReadOnly, WriteOnly};
+use scb::*;
+use scb::codes::*;
 
 use crate::r#unsafe::*;
 
@@ -19,6 +20,7 @@ pub const MAGIC: [u8; 13] = [
     0x45, 0x6d, 0x31, 0x6c, 0x31, 0x4b, 0x30, 0x72, 0x6e, 0x33, 0x6c, 0x69, 0x34,
 ];
 
+// kind of messy, but nested generics is the easiest way to implement the architecture I want
 trait Mode<'d> { type Inner: CircularBufferMode; type Event; }
 pub struct Unbonded<O>(PhantomData<O>);
 pub struct Bonded<O>(PhantomData<O>);
@@ -73,15 +75,7 @@ where
 
         // failing to create the circular buffers is unrecoverable, so we
         // atleast get some debug information out of it when it happens
-        // TODO: incorporate this into the `fmt` crate with an auto impl
-        fn map_and_unwrap<T, E: core::fmt::Debug>(r: Result<T, E>) -> T {
-            r.as_ref()
-                .map_err(|e| defmt::Debug2Format(e))
-                .unwrap();
-            r.unwrap()
-        }
-
-        let inner = map_and_unwrap(res);
+        let inner = fmt::unwrap!(res);
 
         Self { inner, event: () }
     }
@@ -101,7 +95,10 @@ impl<'d> ICMsgBuffer<'d, Unbonded<Write>> {
         mut rx: ICMsgBuffer<'d, Unbonded<Read>>,
             trigger: embassy_nrf::ipc::EventTrigger<'b>,
         mut waiter:  embassy_nrf::ipc::Event<'b>
-    ) -> Result<(ICMsgBuffer<'d, Writer>, ICMsgBuffer<'d, Reader>), ICMsgBondError> where 'b: 'd { 
+    ) -> Result<(ICMsgBuffer<'d, Reader>, ICMsgBuffer<'d, Writer>), ICMsgBondError>
+    where
+        'b: 'd
+    {
         let mut tx = self;
         // On the network core, we need to wait until the SPU is configured to
         // be able to access shared memory, otherwise there's a chance that our
@@ -119,11 +116,11 @@ impl<'d> ICMsgBuffer<'d, Unbonded<Write>> {
             let (bytes_read, need_more_reads) = rx.read(&mut out).into();
             if bytes_read == 0 {
                 error!("performed magic validation before data was ready");
-                return Err(ICMsgBondError::ReadTooEarly(out));
+                return Err(ICMsgBondError::ReadTooEarly);
             };
             if bytes_read != MAGIC.len() {
                 error!("read incorrect number of bytes during magic validation");
-                return Err(ICMsgBondError::IncorrectSize(out));
+                return Err(ICMsgBondError::IncorrectSize(bytes_read, out));
             }
             if !core::matches!(out.cmp(&MAGIC), cmp::Ordering::Equal) {
                 error!("invalid magic bytes detected: {:?}", &out);
@@ -174,82 +171,109 @@ impl<'d> ICMsgBuffer<'d, Unbonded<Write>> {
         // both cores are fully bonded now, reconstruct
         let (tx, rx) = (
             CircularBuffer::<WriteOnly>::new(tx.destroy().0.destroy()).unwrap(),
-            CircularBuffer::<ReadOnly>::new(rx.destroy().0.destroy()).unwrap()
+            CircularBuffer::<ReadOnly> ::new(rx.destroy().0.destroy()).unwrap()
         );
 
         let tx = ICMsgBuffer::<Writer> { inner: tx, event: trigger };
         let rx = ICMsgBuffer::<Reader> { inner: rx, event: waiter };
 
-        Ok((tx, rx))
+        Ok((rx, tx))
     }
 }
 
 
-// impl<'d> ICMsgBuffer<'d, Writer> {
-//     pub(crate) fn write(&mut self, src: &[u8]) -> Result<(), ICMsgWriteError> {
-//         // TODO: do protocol-specific things here:
-//         // - packet length
-//         // - flags? maybe?
-//         // - padding
-//
-//         // went off and wrote my own circular buffer implementation
-//         let (bytes_written, _) = self.inner.write(src).into();
-//
-//         Ok(())
-//     }
-//     pub(crate) async fn write_async(&mut self, src: &[u8]) -> Result<(), ICMsgWriteError> {
-//         // TODO: do protocol-specific things here:
-//         // - packet length
-//         // - flags? maybe?
-//         // - padding
-//
-//         // went off and wrote my own circular buffer implementation
-//         let (bytes_written, _) = self.inner.write(src).into();
-//
-//         Ok(())
-//     }
-// }
-//
-//
-// impl<'d> ICMsgBuffer<'d, Reader> {
-//     pub(crate) async fn read(&mut self, dst: &mut [u8]) -> Result<usize, ICMsgReadError> {
-//         // TODO: do protocol-specific things here:
-//         // - packet length
-//         // - flags? maybe?
-//         // - padding
-//
-//         // went off and wrote my own circular buffer implementation
-//         let (bytes_read, _) = self.inner.read(dst).into();
-//
-//         Ok(bytes_read)
-//     }
-// }
+// TODO: do protocol-specific things here:
+// - packet length
+// - flags? maybe?
+// - padding
+impl<'d> ICMsgBuffer<'d, Writer> {
+    /// Non-blocking write
+    ///
+    /// Will write as much data as it can before either the TX buffer fills up
+    /// or the provided slice has been completely copied.
+    ///
+    /// Returns the number of bytes that were written.
+    pub fn write(&mut self, src: &[u8]) -> usize {
+        let (bytes_written, _) = self.inner.write(src).into();
+        bytes_written
+    }
 
-// // TODO: what methods belong here
-// impl<'a> ICMsgBuffer<'a, Bonded<'a>> {
-//     pub(crate) fn write(&mut self, src: &[u8]) -> Result<(), ICMsgWriteError> {
-//         // TODO: do protocol-specific things here:
-//         // - packet length
-//         // - flags? maybe?
-//         // - padding
-//
-//         // went off and wrote my own circular buffer implementation
-//         let (bytes_written, _) = self.tx.write(src).into();
-//
-//         Ok(())
-//     }
-//
-//     pub(crate) async fn read(&mut self, dst: &mut [u8]) -> Result<usize, ICMsgReadError> {
-//         // TODO: do protocol-specific things here:
-//         // - packet length
-//         // - flags? maybe?
-//         // - padding
-//
-//         // went off and wrote my own circular buffer implementation
-//         let (bytes_read, _) = self.rx.read(dst).into();
-//
-//         Ok(bytes_read)
-//     }
-// }
-//
-//
+    /// Async write
+    ///
+    /// When polled, will work on to write the entire provided slice.
+    /// Only returns `Ready` when the provided slice is completely written.
+    ///
+    /// # Internal state
+    ///
+    /// Keeps an internal accumulator. Requires pinning, boilerplate, or
+    /// macros/functions like `tokio::join!` or `embassy_futures::join::join`
+    ///
+    /// # High-Level Behavior
+    ///
+    /// When explicitly `await`'d, this future blocks until the provided buffer
+    /// is completely written. This can lead to deadlocking if the receiver
+    /// interface is never set to receive them.
+    pub async fn write_async(&mut self, src: &[u8]) -> usize {
+        let mut accumulator = 0;
+        core::future::poll_fn(move |cx| {
+            // println!("[w] accumulator = {}", accumulator);
+            let (n_bytes, _) = self.inner.write(&src[accumulator..]).into();
+            accumulator += n_bytes;
+
+            if accumulator == src.len() {
+                return core::task::Poll::Ready(accumulator);
+            }
+            cx.waker().wake_by_ref();
+            core::task::Poll::Pending
+        })
+        .await
+    }
+}
+
+// TODO: do protocol-specific things here:
+// - packet length
+// - flags? maybe?
+// - padding
+impl<'d> ICMsgBuffer<'d, Reader> {
+    /// Non-blocking read
+    ///
+    /// Will read as many bytes as it can before either the RX buffer is empty
+    /// or the provided slice has been filled
+    ///
+    /// Returns the number of bytes that were read from the buffer.
+    pub fn read(&mut self, dst: &mut [u8]) -> usize {
+        let (bytes_read, _) = self.inner.read(dst).into();
+        bytes_read
+    }
+
+    /// Async read
+    ///
+    /// When polled, will try to read into the provided slice. Only
+    /// returns `Ready` when the provided slice is completely filled.
+    ///
+    /// # Internal state
+    ///
+    /// Keeps an internal accumulator. Requires pinning, boilerplate, or
+    /// macros/functions like `tokio::join!` or `embassy_futures::join::join`
+    ///
+    /// # High-Level Behavior
+    ///
+    /// When explicitly `await`'d, this future blocks until the provided buffer
+    /// is completely filled with valid data. This can lead to deadlocking if
+    /// the transmitter interface is never set to receive them.
+    pub async fn read_async(&mut self, dst: &mut [u8]) -> usize {
+        let mut accumulator = 0;
+        core::future::poll_fn(move |cx| {
+            // println!("[r] accumulator = {}", accumulator);
+            let (n_bytes, _) = self.inner.read(&mut dst[accumulator..]).into();
+            accumulator += n_bytes;
+
+            if accumulator == dst.len() {
+                return core::task::Poll::Ready(accumulator);
+            }
+            cx.waker().wake_by_ref();
+            core::task::Poll::Pending
+        })
+        .await
+    }
+}

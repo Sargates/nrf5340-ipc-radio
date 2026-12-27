@@ -772,8 +772,10 @@ dependencies = [
 [[package]]
 name = "scb"
 version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a8c78c3275f5d10169195483b842234c6d3547a79bf33fcabd13c97ba36a75d2"
+source = "git+https://github.com/Sargates/serial-circular-buffer#567f24ba4cf9796ad61d7210572cf23830af87f2"
+dependencies = [
+ "defmt",
+]
 
 [[package]]
 name = "scoped-tls"

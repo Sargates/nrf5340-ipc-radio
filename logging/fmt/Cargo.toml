@@ -10,4 +10,5 @@ defmt = { version = "1.2.0", optional = true }
 [features]
 app = [ "logging-proc-macros/app" ]
 net = [ "logging-proc-macros/net" ]
+defmt = [ "dep:defmt", "logging-proc-macros/defmt" ]
 

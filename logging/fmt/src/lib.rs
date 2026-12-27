@@ -1,13 +1,13 @@
 #![no_std]
 #![allow(unused_macros)]
+/// Adapted from https://github.com/alexmoon/nrf-sdc/blob/main/nrf-sdc/src/fmt.rs
 
 pub use logging_proc_macros::*;
-
-/// Ripped partly from https://github.com/alexmoon/nrf-sdc/blob/main/nrf-sdc/src/fmt.rs
 
 #[cfg(feature = "defmt")]
 pub use defmt::Debug2Format;
 
+#[cfg_attr(feature = "defmt", macro_export)]
 #[cfg(feature = "defmt")]
 macro_rules! unwrap {
     ($($x:tt)*) => {
@@ -15,11 +15,11 @@ macro_rules! unwrap {
     };
 }
 
+#[cfg_attr(not(feature = "defmt"), macro_export)]
 #[cfg(not(feature = "defmt"))]
-#[macro_export]
 macro_rules! unwrap {
     ($arg:expr) => {
-        match $crate::fmt::Try::into_result($arg) {
+        match $crate::Try::into_result($arg) {
             ::core::result::Result::Ok(t) => t,
             ::core::result::Result::Err(e) => {
                 ::core::panic!("unwrap of `{}` failed: {:?}", ::core::stringify!($arg), e);
@@ -27,7 +27,7 @@ macro_rules! unwrap {
         }
     };
     ($arg:expr, $($msg:expr),+ $(,)? ) => {
-        match $crate::fmt::Try::into_result($arg) {
+        match $crate::Try::into_result($arg) {
             ::core::result::Result::Ok(t) => t,
             ::core::result::Result::Err(e) => {
                 ::core::panic!("unwrap of `{}` failed: {}: {:?}", ::core::stringify!($arg), ::core::format_args!($($msg,)*), e);

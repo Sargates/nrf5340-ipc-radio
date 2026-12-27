@@ -1,289 +1,207 @@
 use proc_macro::TokenStream;
+use proc_macro2::TokenStream as TokenStream2;
 use quote::quote;
-use syn::{parse_macro_input, LitStr, parse::Parser, Error, Expr, ExprLit, Lit, Token};
+use syn::{LitStr, parse::Parser, Expr, ExprLit, Lit, Token, punctuated::*};
 
-
-#[cfg(feature = "app")]
-const CORE_NAME: &'static str = "app";
-#[cfg(feature = "net")]
-const CORE_NAME: &'static str = "net";
-
-#[cfg(not(any(feature = "app", feature = "net")))]
-const CORE_NAME: &'static str = "";
+const CORE_NAME: &'static str =
+    if      cfg!(feature = "app") { "app" }
+    else if cfg!(feature = "net") { "net" }
+    else                          { "" }
+;
 
 fn with_core_name(input: LitStr) -> LitStr {
     let wrapped = format!("[{}]  {}", CORE_NAME, input.value());
     LitStr::new(&wrapped, input.span())
 }
 
-fn formatted_to_literal(input: TokenStream) -> syn::Result<Option<(LitStr, Vec<Expr>)>> {
-    let args = syn::punctuated::Punctuated::<syn::Expr, Token![,]>::parse_terminated.parse(input.into())?;
-    let mut iter = args.into_iter();
-    let Some(first) = iter.next() else {
-        return Ok(None);
-    };
-
-    let fmt: LitStr = match first {
-        Expr::Lit(ExprLit { lit: Lit::Str(s), .. }) => s.clone(),
-        other => {
-            return Err(Error::new_spanned(other, "expected a string literal as the format string"));
-        }
-    };
-
-    let fmt = with_core_name(fmt);
-
-    let rest: Vec<Expr> = iter.collect();
-
-    Ok(Some((fmt, rest)))
-}
-
 #[proc_macro]
 pub fn assert(input: TokenStream) -> TokenStream {
-    let lit = parse_macro_input!(input as LitStr);
-    let input = with_core_name(lit);
-    quote! {
-        {
-            #[cfg(not(feature = "defmt"))]
-            ::core::assert!(#input);
-            #[cfg(feature = "defmt")]
-            ::defmt::assert!(#input);
-        }
+    expand_defmt_assert("assert", input.into())
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
+}
+#[proc_macro]
+pub fn debug_assert(input: TokenStream) -> TokenStream {
+    expand_defmt_assert("debug_assert", input.into())
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
+}
+fn expand_defmt_assert(fcn: &'static str, input: TokenStream2) -> syn::Result<TokenStream2> {
+    let args = Punctuated::<Expr, Token![,]>::parse_terminated.parse2(input)?;
+    let mut iter = args.into_iter();
+
+    let fcn = quote::format_ident!("{}", fcn);
+
+    let cond = iter.next().ok_or_else(|| {
+        syn::Error::new(proc_macro2::Span::call_site(), "expected a condition")
+    })?;
+    let mut rest: Vec<Expr> = iter.collect();
+
+    if let Some(Expr::Lit(ExprLit { lit: Lit::Str(s), .. })) = rest.first().cloned() {
+        rest[0] = Expr::Lit(ExprLit {
+            attrs: vec![],
+            lit: Lit::Str(with_core_name(s)),
+        });
     }
-    .into()
+
+    if cfg!(feature = "defmt") {
+        Ok(quote! { ::defmt::#fcn!(#cond #(, #rest)*); })
+    } else {
+        Ok(quote! { ::core::#fcn!(#cond #(, #rest)*); })
+    }
 }
 
 #[proc_macro]
 pub fn assert_eq(input: TokenStream) -> TokenStream {
-    let lit = parse_macro_input!(input as LitStr);
-    let input = with_core_name(lit);
-    quote! {
-        {
-            #[cfg(not(feature = "defmt"))]
-            ::core::assert_eq!(#input);
-            #[cfg(feature = "defmt")]
-            ::defmt::assert_eq!(#input);
-        }
-    }
-    .into()
+    expand_defmt_equality("assert_eq", input.into())
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
 }
-
 #[proc_macro]
 pub fn assert_ne(input: TokenStream) -> TokenStream {
-    let lit = parse_macro_input!(input as LitStr);
-    let input = with_core_name(lit);
-    quote! {
-        {
-            #[cfg(not(feature = "defmt"))]
-            ::core::assert_ne!(#input);
-            #[cfg(feature = "defmt")]
-            ::defmt::assert_ne!(#input);
-        }
-    }
-    .into()
+    expand_defmt_equality("assert_ne", input.into())
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
 }
-
-#[proc_macro]
-pub fn debug_assert(input: TokenStream) -> TokenStream {
-    let lit = parse_macro_input!(input as LitStr);
-    let input = with_core_name(lit);
-    quote! {
-        {
-            #[cfg(not(feature = "defmt"))]
-            ::core::debug_assert!(#input);
-            #[cfg(feature = "defmt")]
-            ::defmt::debug_assert!(#input);
-        }
-    }
-    .into()
-}
-
 #[proc_macro]
 pub fn debug_assert_eq(input: TokenStream) -> TokenStream {
-    let lit = parse_macro_input!(input as LitStr);
-    let input = with_core_name(lit);
-    quote! {
-        {
-            #[cfg(not(feature = "defmt"))]
-            ::core::debug_assert_eq!(#input);
-            #[cfg(feature = "defmt")]
-            ::defmt::debug_assert_eq!(#input);
-        }
-    }
-    .into()
+    expand_defmt_equality("debug_assert_eq", input.into())
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
 }
 
 #[proc_macro]
 pub fn debug_assert_ne(input: TokenStream) -> TokenStream {
-    let lit = parse_macro_input!(input as LitStr);
-    let input = with_core_name(lit);
-    quote! {
-        {
-            #[cfg(not(feature = "defmt"))]
-            ::core::debug_assert_ne!(#input);
-            #[cfg(feature = "defmt")]
-            ::defmt::debug_assert_ne!(#input);
-        }
-    }
-    .into()
+    expand_defmt_equality("debug_assert_ne", input.into())
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
 }
+
+fn expand_defmt_equality(fcn: &'static str, input: TokenStream2) -> syn::Result<TokenStream2> {
+    let args = Punctuated::<Expr, Token![,]>::parse_terminated.parse2(input)?;
+    let mut iter = args.into_iter();
+
+    let fcn = quote::format_ident!("{}", fcn);
+
+    let first = iter.next().ok_or_else(|| {
+        syn::Error::new(proc_macro2::Span::call_site(), "expected a value")
+    })?;
+    let second = iter.next().ok_or_else(|| {
+        syn::Error::new(proc_macro2::Span::call_site(), "expected a value")
+    })?;
+    let mut rest: Vec<Expr> = iter.collect();
+
+    // Prefix the format string if one was given as a string literal.
+    if let Some(Expr::Lit(ExprLit { lit: Lit::Str(s), .. })) = rest.first().cloned() {
+        rest[0] = Expr::Lit(ExprLit {
+            attrs: vec![],
+            lit: Lit::Str(with_core_name(s)),
+        });
+    }
+
+    if cfg!(feature = "defmt") {
+        Ok(quote! { ::defmt::#fcn!(#first, #second #(, #rest)*); })
+    } else {
+        Ok(quote! { ::core::#fcn!(#first, #second #(, #rest)*); })
+    }
+}
+
 
 #[proc_macro]
 pub fn todo(input: TokenStream) -> TokenStream {
-    let input = if !input.is_empty() {
-        let lit = parse_macro_input!(input as LitStr);
-        let lit = with_core_name(lit);
-        quote! { #lit }
-    } else {
-        quote!{ "not yet implemented" }
-    };
-
-    quote! {
-        {
-            #[cfg(not(feature = "defmt"))]
-            ::core::todo!(#input);
-            #[cfg(feature = "defmt")]
-            ::defmt::todo!(#input);
-        }
-    }
-    .into()
+    expand_optional_defmt_macro("todo", input.into())
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
 }
 
 #[proc_macro]
 pub fn unreachable(input: TokenStream) -> TokenStream {
-    let input = if !input.is_empty() {
-        let lit = parse_macro_input!(input as LitStr);
-        let lit = with_core_name(lit);
-        quote! { #lit }
-    } else {
-        quote!{ "internal error: entered unreachable code" }
-    };
-    quote! {
-        {
-            #[cfg(not(feature = "defmt"))]
-            ::core::unreachable!(#input);
-            #[cfg(feature = "defmt")]
-            ::defmt::unreachable!(#input);
-        }
-    }
-    .into()
+    expand_optional_defmt_macro("unreachable", input.into())
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
 }
 
 #[proc_macro]
 pub fn panic(input: TokenStream) -> TokenStream {
-    let lit = parse_macro_input!(input as LitStr);
-    let input = with_core_name(lit);
-    quote! {
-        {
-            #[cfg(not(feature = "defmt"))]
-            ::core::panic!(#input);
-            #[cfg(feature = "defmt")]
-            ::defmt::panic!(#input);
-        }
-    }
-    .into()
+    expand_optional_defmt_macro("panic", input.into())
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
 }
+fn expand_optional_defmt_macro(fcn: &'static str, input: TokenStream2) -> syn::Result<TokenStream2> {
+    let args = Punctuated::<Expr, Token![,]>::parse_terminated.parse2(input)?;
+    let mut args: Vec<Expr> = args.into_iter().collect();
+
+    let fcn = quote::format_ident!("{}", fcn);
+
+    if let Some(Expr::Lit(ExprLit { lit: Lit::Str(s), .. })) = args.first_mut() {
+        *s = with_core_name(s.clone());
+    }
+
+    if cfg!(feature = "defmt") {
+        Ok(quote! { ::defmt::#fcn!(#(#args),*) })
+    } else {
+        Ok(quote! { ::core::#fcn!(#(#args),*) })
+    }
+}
+
 
 #[proc_macro]
 pub fn trace(input: TokenStream) -> TokenStream {
-    let opt = match formatted_to_literal(input) {
-        Ok(lit) => lit,
-        Err(e) => return e.to_compile_error().into(),
-    };
-    let tokens: proc_macro2::TokenStream = match opt {
-        Some((fmt, rest)) => quote! { #fmt, #(#rest),* }.into(),
-        None => quote!{ () }.into()
-    };
-    quote! {
-        {
-            #[cfg(not(feature = "defmt"))]
-            { () }
-            #[cfg(feature = "defmt")]
-            ::defmt::trace!(#tokens);
-        }
-    }
-    .into()
+    expand_defmt_macro("trace", input.into())
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
 }
 
 #[proc_macro]
 pub fn debug(input: TokenStream) -> TokenStream {
-    let opt = match formatted_to_literal(input) {
-        Ok(lit) => lit,
-        Err(e) => return e.to_compile_error().into(),
-    };
-    let tokens: proc_macro2::TokenStream = match opt {
-        Some((fmt, rest)) => quote! { #fmt, #(#rest),* }.into(),
-        None => quote!{ () }.into()
-    };
-    quote! {
-        {
-            #[cfg(not(feature = "defmt"))]
-            { () }
-            #[cfg(feature = "defmt")]
-            ::defmt::debug!(#tokens);
-        }
-    }
-    .into()
+    expand_defmt_macro("debug", input.into())
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
 }
 
 #[proc_macro]
 pub fn info(input: TokenStream) -> TokenStream {
-    let opt = match formatted_to_literal(input) {
-        Ok(lit) => lit,
-        Err(e) => return e.to_compile_error().into(),
-    };
-    let tokens: proc_macro2::TokenStream = match opt {
-        Some((fmt, rest)) => quote! { #fmt, #(#rest),* }.into(),
-        None => quote!{ () }.into()
-    };
-    quote! {
-        {
-            #[cfg(not(feature = "defmt"))]
-            { () }
-            #[cfg(feature = "defmt")]
-            ::defmt::info!(#tokens);
-        }
-    }
-    .into()
+    expand_defmt_macro("info", input.into())
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
 }
 
 #[proc_macro]
 pub fn warn(input: TokenStream) -> TokenStream {
-    let opt = match formatted_to_literal(input) {
-        Ok(lit) => lit,
-        Err(e) => return e.to_compile_error().into(),
-    };
-    let tokens: proc_macro2::TokenStream = match opt {
-        Some((fmt, rest)) => quote! { #fmt, #(#rest),* }.into(),
-        None => quote!{ () }.into()
-    };
-    quote! {
-        {
-            #[cfg(not(feature = "defmt"))]
-            { () }
-            #[cfg(feature = "defmt")]
-            ::defmt::warn!(#tokens);
-        }
-    }
-    .into()
+    expand_defmt_macro("warn", input.into())
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
 }
 
 #[proc_macro]
 pub fn error(input: TokenStream) -> TokenStream {
-    let opt = match formatted_to_literal(input) {
-        Ok(lit) => lit,
-        Err(e) => return e.to_compile_error().into(),
-    };
-    let tokens: proc_macro2::TokenStream = match opt {
-        Some((fmt, rest)) => quote! { #fmt, #(#rest),* }.into(),
-        None => quote!{ () }.into()
-    };
-    quote! {
-        {
-            #[cfg(not(feature = "defmt"))]
-            { () }
-            #[cfg(feature = "defmt")]
-            ::defmt::error!(#tokens);
-        }
-    }
-    .into()
+    expand_defmt_macro("error", input.into())
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
 }
+
+fn expand_defmt_macro(fcn: &'static str, input: TokenStream2) -> syn::Result<TokenStream2> {
+    let args = Punctuated::<Expr, Token![,]>::parse_terminated.parse2(input)?;
+    let mut iter = args.into_iter();
+
+    let fcn = quote::format_ident!("{}", fcn);
+
+    let mut fmt = iter.next().ok_or_else(|| {
+        syn::Error::new(proc_macro2::Span::call_site(), "expected a string literal")
+    })?;
+    let args: Vec<Expr> = iter.collect();
+
+    if let Expr::Lit(ExprLit { lit: Lit::Str(s), .. }) = fmt.clone() {
+        fmt = Expr::Lit(ExprLit {
+            attrs: vec![],
+            lit: Lit::Str(with_core_name(s)),
+        });
+    }
+
+    if cfg!(feature = "defmt") {
+        Ok(quote! { ::defmt::#fcn!(#fmt #(, #args)*); })
+    } else {
+        Ok(quote! { () })
+    }
+}
+
