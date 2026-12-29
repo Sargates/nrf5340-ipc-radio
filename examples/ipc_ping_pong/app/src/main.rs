@@ -10,7 +10,7 @@ use nrf5340_app_pac as pac;
 use embassy_nrf::{self, *};
 use embassy_time::Timer;
 
-use nrf5340_icmsg::{*, nrf5340_app_init};
+use nrf5340_icmsg::{prelude::*, nrf5340_app_init};
 
 embassy_nrf::bind_interrupts!(struct Irqs {
     // RNG => rng::InterruptHandler<RNG>;
@@ -62,12 +62,13 @@ async fn main(_spawner: embassy_executor::Spawner) {
     ipc.event0.configure_wait   ([ipc::IpcChannel::Channel7]);
 
     info!("Creating ICMsg buffer");
-    let Some(interface) = ICMsg::new(ipc.event0.trigger_handle(), ipc.event0).await.ok()
+    let Some(interface) = ICMsgTransport::new(ipc.event0.trigger_handle(), ipc.event0).await.ok()
     else { fail(red_led).await; };
 
     let (mut rx, mut tx) = interface.split();
+    let (mut rx, mut tx) = (rx.lock().await, tx.lock().await);
 
-    let blink = async {
+    let blink = async move {
         loop {
             green_led.set_high();
             Timer::after_millis(500).await;
@@ -83,9 +84,9 @@ async fn main(_spawner: embassy_executor::Spawner) {
 
     let ping_pong = async {
         info!("Ping!");
-        let bytes_written = tx.write_async(message).await;
+        let bytes_written = tx.write_async_complete(message).await;
         info!("Pong!");
-        let bytes_read = rx.read_async(&mut receiver).await;
+        let bytes_read = rx.read_async_complete(&mut receiver).await;
         info!("Played ping pong. Bytes sent: {}  Bytes read:{}", bytes_written, bytes_read);
         fmt::assert_eq!(bytes_read, bytes_written);
         fmt::assert_eq!(receiver[..bytes_read], *message);

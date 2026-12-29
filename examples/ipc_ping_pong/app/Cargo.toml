@@ -6,7 +6,7 @@ version = "0.1.0"
 resolver = "3"
 
 [dependencies]
-nrf5340-icmsg = { path = "../../../nrf5340-icmsg", features = ["app-s", "unsafe"] }
+nrf5340-icmsg = { path = "../../../nrf5340-icmsg", features = ["app-s", "defmt", "unsafe"] }
 fmt = { path = "../../../logging/fmt", version = "0.1.0", features = [] }
 # scb = "0.2.0"
 
@@ -20,7 +20,7 @@ embassy-futures   = { package = "embassy-futures",  version = "0.1.2",  features
 embassy-executor  = { package = "embassy-executor", version = "0.10.0", features = ["platform-cortex-m", "executor-thread"] }
 embassy-time      = { package = "embassy-time",     version = "0.5.1",  features = [] }
 
-defmt = "1.1.1"
+defmt = { version = "1.1.1", optional = true }
 defmt-rtt = "1.0.0"
 
 cortex-m = { version = "0.7.7", features = ["inline-asm", "critical-section-single-core"] }

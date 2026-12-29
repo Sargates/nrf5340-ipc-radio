@@ -123,6 +123,13 @@ attach-net:
 	@printf ">>> "
 	probe-rs attach --chip nRF5340_xxAA --probe $(JTAG_PROBE) build/nrf53-net --target-output-file=logs/$(TIMESTAMP)-net.log
 
+cargo-update:
+	@printf "$(CFOREYLW) ******************* Updating Dependencies ******************* $(CRESET)\n"
+	@printf ">>> "
+	cd app && cargo update -p nrf53-app
+	@printf ">>> "
+	cd net && cargo update -p nrf53-net
+
 # ********************** LOGGING **********************
 view-last-log:
 	@# big-ass one-liner to show both log files side-by-side. hit any key twice to exit fully
